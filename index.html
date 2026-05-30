@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ប្រព័ន្ធគ្រប់គ្រងការបញ្ជាទិញ - Ordering System</title>
+    
+    <!-- Tailwind CSS CDN សម្រាប់រចនា UI -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Supabase JS Library (v2) CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <!-- Chart.js CDN សម្រាប់បង្ហាញក្រាហ្វិកវិភាគ -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800 font-sans">
+
+    <!-- Header Section -->
+    <header class="bg-white shadow-sm border-b border-slate-200 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-4 sm:px-6 lg:px-8 flex justify-between items-center">
+            <h1 class="text-xl font-bold text-indigo-600 flex items-center gap-2">
+                <span>📦</span> ប្រព័ន្ធគ្រប់គ្រងការបញ្ជាទិញ
+            </h1>
+            <span class="text-xs bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full font-medium">ផ្សារភ្ជាប់ជាមួយ Supabase</span>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
+        <!-- ផ្នែកខាងលើ៖ ហ្វមបញ្ជាទិញ និង ក្រាហ្វវិភាគ -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+            
+            <!-- ហ្វមសម្រាប់កត់ត្រាការបញ្ជាទិញ (Order Form) -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 lg:col-span-1">
+                <h2 class="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
+                    <span>➕</span> បញ្ចូលការបញ្ជាទិញថ្មី
+                </h2>
+                
+                <form id="orderForm" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-600 mb-1">ឈ្មោះអតិថិជន</label>
+                        <input type="text" id="customerName" required placeholder="ឧ. សុខ ជា"
+                            class="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-all">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-600 mb-1">ជ្រើសរើសមុខទំនិញ</label>
+                        <select id="productSelect" class="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-all">
+                            <option value="Espresso" data-price="2.5">Espresso ($2.50)</option>
+                            <option value="Green Tea" data-price="3.0">Green Tea ($3.00)</option>
+                            <option value="Croissant" data-price="2.0">Croissant ($2.00)</option>
+                            <option value="Chocolate Cake" data-price="4.5">Chocolate Cake ($4.50)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-slate-600 mb-1">ចំនួន</label>
+                        <input type="number" id="quantity" min="1" value="1" required
+                            class="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-all">
+                    </div>
+
+                    <button type="submit" 
+                        class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-lg transition-colors flex items-center justify-center gap-2">
+                        <span>💾</span> កត់ត្រាការបញ្ជាទិញ
+                    </button>
+                </form>
+            </div>
+
+            <!-- ក្រាហ្វវិភាគការលក់ (Chart.js Visualization) -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 lg:col-span-2">
+                <h2 class="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
+                    <span>📊</span> ក្រាហ្វវិភាគបរិមាណលក់តាមមុខទំនិញ
+                </h2>
+                <div class="relative h-64 w-full flex items-center justify-center">
+                    <canvas id="orderChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- ផ្នែកខាងក្រោម៖ តារាងបង្ហាញបញ្ជីបញ្ជាទិញ (Order List Table) -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center">
+                <h2 class="text-lg font-bold text-slate-900">📋 បញ្ជីបញ្ជាទិញទាំងអស់</h2>
+                <span id="totalOrders" class="text-sm bg-slate-100 text-slate-700 px-3 py-1 rounded-full font-medium">សរុប៖ 0 ករណី</span>
+            </div>
+            
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-100">
+                            <th class="px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">កាលបរិច្ឆេទ</th>
+                            <th class="px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">ឈ្មោះអតិថិជន</th>
+                            <th class="px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">មុខទំនិញ</th>
+                            <th class="px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider text-center">ចំនួន</th>
+                            <th class="px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider text-right">តម្លៃសរុប</th>
+                            <th class="px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wider text-center">សកម្មភាព</th>
+                        </tr>
+                    </thead>
+                    <tbody id="orderTableBody" class="divide-y divide-slate-100">
+                        <!-- ទិន្នន័យនឹងត្រូវបញ្ចូលតាមរយៈ JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // ១. កំណត់តម្លៃ Supabase Credentials (សូមជំនួសតម្លៃ URL និង KEY ផ្ទាល់ខ្លួនរបស់អ្នក)
+        const SUPABASE_URL = 'https://YOUR_SUPABASE_PROJECT_URL.supabase.co';
+        const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+
+        // បង្កើត Supabase Client
+        const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        // អថេរសម្រាប់រក្សាទុក Instance របស់ Chart
+        let orderChart = null;
+
+        // ២. មុខងារទាញយកទិន្នន័យពី Supabase និងបង្ហាញលើ UI
+        async function fetchOrders() {
+            try {
+                // ទាញយកទិន្នន័យពី Table "orders" រៀបតាមលំដាប់លំដោយថ្ងៃខែចុងក្រោយគេបង្អស់
+                const { data, error } = await supabase
+                    .from('orders')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+
+                if (error) throw error;
+
+                // បង្ហាញទិន្នន័យនៅក្នុងតារាង និងក្រាហ្វ
+                renderTable(data);
+                renderChart(data);
+                
+                // បង្ហាញចំនួនសរុប
+                document.getElementById('totalOrders').innerText = `សរុប៖ ${data.length} ករណី`;
+
+            } catch (error) {
+                console.error('Error fetching data:', error.message);
+                alert('មានបញ្ហាក្នុងការទាញយកទិន្នន័យពី Database');
+            }
+        }
+
+        // ៣. មុខងារបង្ហាញទិន្នន័យក្នុងតារាង HTML
+        function renderTable(orders) {
+            const tableBody = document.getElementById('orderTableBody');
+            tableBody.innerHTML = '';
+
+            if (orders.length === 0) {
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="px-6 py-10 text-center text-slate-400">មិនទាន់មានទិន្នន័យការបញ្ជាទិញនៅឡើយទេ</td>
+                    </tr>
+                `;
+                return;
+            }
+
+            orders.forEach(order => {
+                const date = new Date(order.created_at).toLocaleDateString('kh-KH', {
+                    year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+                });
+                const total = order.price * order.quantity;
+
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-slate-50 transition-colors';
+                row.innerHTML = `
+                    <td class="px-6 py-4 text-sm text-slate-500">${date}</td>
+                    <td class="px-6 py-4 text-sm font-medium text-slate-900">${order.customer_name}</td>
+                    <td class="px-6 py-4 text-sm text-slate-700">
+                        <span class="bg-indigo-50 text-indigo-700 text-xs px-2.5 py-1 rounded-md font-medium">${order.product_name}</span>
+                    </td>
+                    <td class="px-6 py-4 text-sm text-slate-700 text-center">${order.quantity}</td>
+                    <td class="px-6 py-4 text-sm font-semibold text-slate-900 text-right">$${total.toFixed(2)}</td>
+                    <td class="px-6 py-4 text-sm text-center">
+                        <button onclick="deleteOrder(${order.id})" 
+                            class="text-red-500 hover:text-red-700 font-medium text-xs px-3 py-1.5 rounded-lg hover:bg-red-50 transition-colors">
+                            🗑️ លុប
+                        </button>
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        // ៤. មុខងារគូរក្រាហ្វវិភាគ (Chart.js)
+        function renderChart(orders) {
+            // រៀបចំ ឬបូកសរុបបរិមាណលក់តាមមុខទំនិញនីមួយៗ
+            const productSales = {};
+            orders.forEach(order => {
+                productSales[order.product_name] = (productSales[order.product_name] || 0) + order.quantity;
+            });
+
+            const labels = Object.keys(productSales);
+            const dataValues = Object.values(productSales);
+
+            const ctx = document.getElementById('orderChart').getContext('2d');
+
+            // ប្រសិនបើមានក្រាហ្វចាស់ ត្រូវលុបវាចេញសិនដើម្បីកុំឱ្យជាន់គ្នា
+            if (orderChart) {
+                orderChart.destroy();
+            }
+
+            // បង្កើតក្រាហ្វថ្មី
+            orderChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'បរិមាណបញ្ជាទិញសរុប (កែវ/ដុំ)',
+                        data: dataValues,
+                        backgroundColor: 'rgba(79, 70, 229, 0.75)', // ពណ៌ Indigo
+                        borderColor: 'rgb(79, 70, 229)',
+                        borderWidth: 1.5,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                precision: 0
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            labels: {
+                                font: {
+                                    family: 'sans-serif'
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ៥. មុខងារបន្ថែមការបញ្ជាទិញថ្មី (Insert to Supabase)
+        document.getElementById('orderForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const customerName = document.getElementById('customerName').value;
+            const productSelect = document.getElementById('productSelect');
+            const productName = productSelect.value;
+            const price = parseFloat(productSelect.options[productSelect.selectedIndex].getAttribute('data-price'));
+            const quantity = parseInt(document.getElementById('quantity').value);
+
+            try {
+                // បញ្ចូលទិន្នន័យទៅកាន់ Supabase
+                const { error } = await supabase
+                    .from('orders')
+                    .insert([{ 
+                        customer_name: customerName, 
+                        product_name: productName, 
+                        quantity: quantity, 
+                        price: price 
+                    }]);
+
+                if (error) throw error;
+
+                // សម្អាតទិន្នន័យលើហ្វមក្រោយបញ្ចូលជោគជ័យ
+                document.getElementById('orderForm').reset();
+                document.getElementById('quantity').value = "1";
+                
+                // ទាញយកទិន្នន័យថ្មីមកបង្ហាញឡើងវិញ
+                fetchOrders();
+
+            } catch (error) {
+                console.error('Error inserting data:', error.message);
+                alert('ការបញ្ចូលទិន្នន័យមិនបានជោគជ័យ៖ ' + error.message);
+            }
+        });
+
+        // ៦. មុខងារលុបការបញ្ជាទិញ (Delete from Supabase)
+        async function deleteOrder(orderId) {
+            if (!confirm('តើអ្នកពិតជាចង់លុបការបញ្ជាទិញនេះមែនទេ?')) return;
+
+            try {
+                const { error } = await supabase
+                    .from('orders')
+                    .delete()
+                    .eq('id', orderId);
+
+                if (error) throw error;
+
+                // ទាញយកទិន្នន័យថ្មីមកបង្ហាញឡើងវិញ
+                fetchOrders();
+
+            } catch (error) {
+                console.error('Error deleting data:', error.message);
+                alert('ការលុបមិនបានជោគជ័យ៖ ' + error.message);
+            }
+        }
+
+        // ចាប់ផ្តើមដំណើរការទាញយកទិន្នន័យដំបូងបំផុតពេលបើកទំព័រ Web ភ្លាម
+        fetchOrders();
+    </script>
+</body>
+</html>
